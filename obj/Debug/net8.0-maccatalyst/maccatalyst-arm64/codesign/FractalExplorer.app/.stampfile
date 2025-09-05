@@ -1,0 +1,1 @@
+-v --force --timestamp=none --sign - --entitlements /Users/mohammadal-abbasi/Projects/FractalExplorer/obj/Debug/net8.0-maccatalyst/maccatalyst-arm64/Entitlements.xcent /Users/mohammadal-abbasi/Projects/FractalExplorer/bin/Debug/net8.0-maccatalyst/maccatalyst-arm64/FractalExplorer.app

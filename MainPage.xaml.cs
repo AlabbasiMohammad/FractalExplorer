@@ -192,32 +192,124 @@ public partial class MainPage : ContentPage
         JuliaView.Invalidate();
     }
 
+
+
+	public int MandelbrotIterations(double x0, double y0, out double zx, out double zy)
+	{
+		double x = 0, y = 0;
+		int iteration = 0;
+		while (x * x + y * y <= 4 && iteration < maxIterations)
+		{
+			double xtemp = x * x - y * y + x0;
+			y = 2 * x * y + y0;
+			x = xtemp;
+			iteration++;
+		}
+		zx = x;
+		zy = y;
+		return iteration;
+	}
+
+	public int JuliaIterations(double x, double y, double cRe, double cIm, out double zx, out double zy)
+	{
+		int iteration = 0;
+		while (x * x + y * y <= 4 && iteration < maxIterations)
+		{
+			double xtemp = x * x - y * y + cRe;
+			y = 2 * x * y + cIm;
+			x = xtemp;
+			iteration++;
+		}
+		zx = x;
+		zy = y;
+		return iteration;
+	}
+	
+
+
+	
     public int MandelbrotIterations(double x0, double y0)
-    {
-        double x = 0, y = 0;
-        int iteration = 0;
-        while (x * x + y * y <= 4 && iteration < maxIterations)
-        {
-            double xtemp = x * x - y * y + x0;
-            y = 2 * x * y + y0;
-            x = xtemp;
-            iteration++;
-        }
-        return iteration;
-    }
+	{
+		double x = 0, y = 0;
+		int iteration = 0;
+		while (x * x + y * y <= 4 && iteration < maxIterations)
+		{
+			double xtemp = x * x - y * y + x0;
+			y = 2 * x * y + y0;
+			x = xtemp;
+			iteration++;
+		}
+		return iteration;
+	}
+	
+	// Pan (drag) Mandelbrot
+	private void OnMandelbrotPan(object sender, PanUpdatedEventArgs e)
+	{
+		if (e.StatusType == GestureStatus.Running)
+		{
+			var (xmin, xmax, ymin, ymax) = GetMandelbrotBounds();
+
+			double dx = (xmax - xmin) * e.TotalX / FractalWidth;
+			double dy = (ymax - ymin) * e.TotalY / FractalHeight;
+
+			mandelbrotXMin -= dx;
+			mandelbrotXMax -= dx;
+			mandelbrotYMin -= dy;
+			mandelbrotYMax -= dy;
+
+			MandelbrotView.Invalidate();
+			JuliaView.Invalidate();
+		}
+	}
+
+	// Pinch (zoom) Mandelbrot
+	private void OnMandelbrotPinch(object sender, PinchGestureUpdatedEventArgs e)
+	{
+		if (e.Status == GestureStatus.Running)
+		{
+			var (xmin, xmax, ymin, ymax) = GetMandelbrotBounds();
+
+			double centerX = (xmin + xmax) / 2;
+			double centerY = (ymin + ymax) / 2;
+
+			double scale = e.Scale;
+			double widthHalf = (xmax - xmin) / 2 / scale;
+			double heightHalf = (ymax - ymin) / 2 / scale;
+
+			mandelbrotXMin = centerX - widthHalf;
+			mandelbrotXMax = centerX + widthHalf;
+			mandelbrotYMin = centerY - heightHalf;
+			mandelbrotYMax = centerY + heightHalf;
+
+			MandelbrotView.Invalidate();
+			JuliaView.Invalidate();
+		}
+	}
+
+
+
+	private void Mandelbrot_Tapped(object sender, TappedEventArgs e)
+	{
+		var pos = e.GetPosition(MandelbrotView);
+
+		juliaCRe = mandelbrotXMin + (mandelbrotXMax - mandelbrotXMin) * pos.Value.X / FractalWidth;
+		juliaCIm = mandelbrotYMin + (mandelbrotYMax - mandelbrotYMin) * pos.Value.Y / FractalHeight;
+
+		JuliaView.Invalidate();
+	}
 
     public int JuliaIterations(double x, double y, double cRe, double cIm)
-    {
-        int iteration = 0;
-        while (x * x + y * y <= 4 && iteration < maxIterations)
-        {
-            double xtemp = x * x - y * y + cRe;
-            y = 2 * x * y + cIm;
-            x = xtemp;
-            iteration++;
-        }
-        return iteration;
-    }
+	{
+		int iteration = 0;
+		while (x * x + y * y <= 4 && iteration < maxIterations)
+		{
+			double xtemp = x * x - y * y + cRe;
+			y = 2 * x * y + cIm;
+			x = xtemp;
+			iteration++;
+		}
+		return iteration;
+	}
 
     public Color ColorFromIteration(int iteration)
     {
@@ -227,9 +319,52 @@ public partial class MainPage : ContentPage
         int b = (iteration * 5) % 256;
         return Color.FromRgb(r, g, b);
     }
+	
+	public Color ColorFromIteration1(int iteration)
+	{
+		if (iteration == maxIterations) 
+			return Colors.Black;
+
+		double t = (double)iteration / maxIterations;
+
+		// Interpolate: red → blue
+		int r = (int)(255 * (1 - t));  // red decreases
+		int g = 0;                     // no green
+		int b = (int)(255 * t);        // blue increases
+
+		return Color.FromRgb(r, g, b);
+	}
+
+	public Color ColorFromIteration2(int iteration, double zx = 0, double zy = 0)
+	{
+		if (iteration >= maxIterations)
+			return Colors.Black;
+
+		// Smooth coloring using log to reduce banding
+		double logZn = Math.Log(zx * zx + zy * zy) / 2;
+		double nu = Math.Log(logZn / Math.Log(2)) / Math.Log(2);
+		double smoothIter = iteration + 1 - nu;
+
+		// Normalize between 0 and 1
+		double t = smoothIter / maxIterations;
+
+		// Gradient: red → orange → yellow → blue
+		if (t < 0.3) // red → orange
+			return Color.FromRgb(255, (int)(t / 0.3 * 128), 0);
+		else if (t < 0.6) // orange → yellow
+			return Color.FromRgb(255, 128 + (int)((t - 0.3) / 0.3 * 127), 0);
+		else // yellow → blue
+		{
+			double u = (t - 0.6) / 0.4; // 0 → 1
+			int r = (int)(255 * (1 - u));
+			int g = (int)(255 * (1 - u * 0.5));
+			int b = (int)(255 * u);
+			return Color.FromRgb(r, g, b);
+		}
+	}
 
     public (double, double, double, double) GetMandelbrotBounds() =>
-        (mandelbrotXMin, mandelbrotXMax, mandelbrotYMin, mandelbrotYMax);
+		(mandelbrotXMin, mandelbrotXMax, mandelbrotYMin, mandelbrotYMax);
 
     public (double, double) GetJuliaC() => (juliaCRe, juliaCIm);
 }
@@ -246,13 +381,16 @@ public class MandelbrotDrawable : IDrawable
 
         for (int px = 0; px < MainPage.FractalWidth; px++)
         {
-            for (int py = 0; py < MainPage.FractalHeight; py++)
-            {
-                double x0 = xmin + (xmax - xmin) * px / (MainPage.FractalWidth - 1);
-                double y0 = ymin + (ymax - ymin) * py / (MainPage.FractalHeight - 1);
-                int iteration = _page.MandelbrotIterations(x0, y0);
-                canvas.FillColor = _page.ColorFromIteration(iteration);
-                canvas.FillRectangle(px, py, 1, 1);
+			for (int py = 0; py < MainPage.FractalHeight; py++)
+			{
+				double x0 = xmin + (xmax - xmin) * px / (MainPage.FractalWidth - 1);
+				double y0 = ymin + (ymax - ymin) * py / (MainPage.FractalHeight - 1);
+				int iteration = _page.MandelbrotIterations(x0, y0);
+				canvas.FillColor = _page.ColorFromIteration(iteration);
+
+				//int iteration = _page.MandelbrotIterations(x0, y0, out double zx, out double zy);
+				//canvas.FillColor = _page.ColorFromIteration(iteration, zx, zy);
+				canvas.FillRectangle(px, py, 1, 1);
             }
         }
     }
@@ -276,8 +414,10 @@ public class JuliaDrawable : IDrawable
             {
                 double x = juliaXMin + (juliaXMax - juliaXMin) * px / (MainPage.FractalWidth - 1);
                 double y = juliaYMin + (juliaYMax - juliaYMin) * py / (MainPage.FractalHeight - 1);
-                int iteration = _page.JuliaIterations(x, y, cRe, cIm);
-                canvas.FillColor = _page.ColorFromIteration(iteration);
+				int iteration = _page.JuliaIterations(x, y, cRe, cIm);
+				canvas.FillColor = _page.ColorFromIteration(iteration);
+				//int iteration = _page.JuliaIterations(x, y, cRe, cIm, out double zx, out double zy);
+				//canvas.FillColor = _page.ColorFromIteration(iteration, zx, zy);
                 canvas.FillRectangle(px, py, 1, 1);
             }
         }

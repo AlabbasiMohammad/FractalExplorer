@@ -3,12 +3,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="FractalExplorer.MainPage">
         
-    <Grid ColumnDefinitions="*,*">
+    <Grid RowDefinitions="Auto, Auto" ColumnDefinitions="*,*">
         <!-- Mandelbrot -->
         <GraphicsView x:Name="MandelbrotView"
                       Drawable="{Binding MandelbrotDrawable}"
                       Grid.Column="0"
-                      HeightRequest="400" WidthRequest="400" />
+                      HeightRequest="400" WidthRequest="400" >
+            <GraphicsView.GestureRecognizers>
+                <PinchGestureRecognizer PinchUpdated="OnMandelbrotPinch" />
+                <PanGestureRecognizer PanUpdated="OnMandelbrotPan" />
+                <TapGestureRecognizer Tapped="Mandelbrot_Tapped"/>
+            </GraphicsView.GestureRecognizers>
+        </GraphicsView>
 
         <!-- Julia -->
         <GraphicsView x:Name="JuliaView"
